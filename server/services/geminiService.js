@@ -273,7 +273,7 @@ Generate a detailed interview report and return ONLY a raw JSON object (no markd
  * @returns {Promise<{ question: string, topic: string, type: string }>}
  */
 async function generateFollowUp(question, answer) {
-  const prompt = \`You are a technical interviewer. The candidate just answered the following question.
+  const prompt = `You are a technical interviewer. The candidate just answered the following question.
 
 Original Question: \${question}
 Candidate's Answer: """\${answer}"""
@@ -284,7 +284,7 @@ Return ONLY a raw JSON object (no markdown, no backticks, no explanation):
   "question": "follow-up question text",
   "topic": "topic name",
   "type": "technical|conceptual|behavioral|scenario"
-}\`;
+}`;
   
   return callGemini(prompt);
 }

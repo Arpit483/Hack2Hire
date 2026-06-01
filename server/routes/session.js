@@ -317,7 +317,7 @@ router.post("/answer", validateSession, async (req, res, next) => {
         );
         
         const followUpQuestion = {
-          id: \`fup_\${Date.now()}\`,
+          id: `fup_${Date.now()}`,
           question: followUp.question,
           topic: followUp.topic,
           type: followUp.type,
