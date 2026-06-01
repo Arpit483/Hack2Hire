@@ -2,7 +2,7 @@
 
 > Interview Like It's Real. Powered by Google Gemini.
 
-Hack2Hire is a full-stack MVP that delivers adaptive, AI-driven technical mock interviews personalized to a candidate's resume and target job description. It uses **Google Gemini 1.5 Flash** for question generation, answer scoring, and report generation.
+Hack2Hire is a full-stack MVP that delivers adaptive, AI-driven technical mock interviews personalized to a candidate's resume and target job description. It uses **Google Gemini 2.5 Flash** for question generation, answer scoring, and report generation.
 
 ---
 
@@ -24,7 +24,7 @@ Hack2Hire is a full-stack MVP that delivers adaptive, AI-driven technical mock i
 |-------|------|
 | Frontend | React 18, Vite, Tailwind CSS, Framer Motion, Recharts |
 | Backend | Node.js, Express, Multer, pdf-parse |
-| AI | Google Gemini 1.5 Flash (`@google/generative-ai`) |
+| AI | Google Gemini 2.5 Flash (`@google/generative-ai`) |
 | State | React Context + useReducer |
 | Routing | React Router v6 |
 
