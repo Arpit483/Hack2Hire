@@ -1,0 +1,272 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── CSS Custom Properties ─────────────────────────────────────────────────── */
+:root {
+  --color-primary:          #3B82F6;
+  --color-primary-dark:     #2563eb;
+  --color-primary-light:    #60a5fa;
+  --color-secondary:        #10B981;
+  --color-secondary-dark:   #059669;
+  --color-secondary-light:  #34d399;
+  --color-bg:               #0a0a0f;
+  --color-bg-secondary:     #1a1a2e;
+  --color-bg-card:          #111827;
+  --color-text:             #ffffff;
+  --color-text-muted:       #9ca3af;
+  --color-border:           rgba(59, 130, 246, 0.18);
+  --color-error:            #EF4444;
+  --color-warning:          #F59E0B;
+  --color-success:          #10B981;
+  --navbar-height:          4rem;
+}
+
+/* ─── Reset & Base ───────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Custom Scrollbar ───────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1a1a2e;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3B82F6;
+  border-radius: 4px;
+  border: 1px solid #1a1a2e;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2563eb;
+}
+
+::-webkit-scrollbar-corner {
+  background: #1a1a2e;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3B82F6 #1a1a2e;
+}
+
+/* ─── Mesh Gradient Hero Background ─────────────────────────────────────────── */
+.mesh-gradient {
+  background: linear-gradient(
+    -45deg,
+    #0a0a0f,
+    #0d1b3e,
+    #0a1628,
+    #0a0a0f,
+    #081a12,
+    #0a0a0f
+  );
+  background-size: 400% 400%;
+  animation: gradient-shift 12s ease infinite;
+}
+
+@keyframes gradient-shift {
+  0%       { background-position:   0% 50%; }
+  33%      { background-position:  50%  0%; }
+  66%      { background-position: 100% 50%; }
+  100%     { background-position:   0% 50%; }
+}
+
+/* ─── Timer Warning & Critical Pulse ────────────────────────────────────────── */
+@keyframes pulse-ring {
+  0%   { transform: scale(1);    opacity: 1;   }
+  50%  { transform: scale(1.06); opacity: 0.8; }
+  100% { transform: scale(1);    opacity: 1;   }
+}
+
+@keyframes pulse-ring-fast {
+  0%   { transform: scale(1);    opacity: 1;   }
+  50%  { transform: scale(1.08); opacity: 0.7; }
+  100% { transform: scale(1);    opacity: 1;   }
+}
+
+.timer-warning {
+  animation: pulse-ring 0.9s ease-in-out infinite;
+}
+
+.timer-critical {
+  animation: pulse-ring-fast 0.45s ease-in-out infinite;
+  color: #EF4444 !important;
+}
+
+/* ─── Utility Component Classes ─────────────────────────────────────────────── */
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(59, 130, 246, 0.14);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #3B82F6, #10B981);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-border {
+  position: relative;
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(59,130,246,0.5), rgba(16,185,129,0.5));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box,
+                linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ─── Loading Shimmer ────────────────────────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -1000px 0; }
+  100% { background-position:  1000px 0; }
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.08) 40px,
+    rgba(255, 255, 255, 0.03) 80px
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 2s infinite linear;
+}
+
+/* ─── Fade & Slide Animations ────────────────────────────────────────────────── */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0);    }
+}
+
+@keyframes slide-in-up {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+.animate-fade-in        { animation: fade-in       0.5s ease-out forwards; }
+.animate-slide-in-right { animation: slide-in-right 0.4s ease-out forwards; }
+.animate-slide-in-up    { animation: slide-in-up   0.5s ease-out forwards; }
+
+/* ─── Focus Styles ───────────────────────────────────────────────────────────── */
+*:focus-visible {
+  outline: 2px solid #3B82F6;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ─── Selection ──────────────────────────────────────────────────────────────── */
+::selection {
+  background: rgba(59, 130, 246, 0.3);
+  color: #ffffff;
+}
+
+/* ─── Typography ─────────────────────────────────────────────────────────────── */
+pre,
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Courier New',
+    monospace;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+/* ─── Print Styles ───────────────────────────────────────────────────────────── */
+@media print {
+  nav,
+  header,
+  .no-print,
+  button:not(.print-btn) {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-report {
+    display: block !important;
+  }
+
+  .page-break {
+    break-before: page;
+  }
+
+  .glass-card {
+    background: #f9fafb !important;
+    border: 1px solid #e5e7eb !important;
+    backdrop-filter: none !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: #111827 !important;
+  }
+
+  p, span, li {
+    color: #374151 !important;
+  }
+
+  .gradient-text {
+    -webkit-text-fill-color: #1d4ed8 !important;
+    background: none !important;
+  }
+
+  a {
+    color: #1d4ed8 !important;
+    text-decoration: underline !important;
+  }
+}
