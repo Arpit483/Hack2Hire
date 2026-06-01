@@ -12,6 +12,7 @@ const Landing   = lazy(() => import('./pages/Landing'))
 const Briefing  = lazy(() => import('./pages/Briefing'))
 const Interview = lazy(() => import('./pages/Interview'))
 const Results   = lazy(() => import('./pages/Results'))
+const History   = lazy(() => import('./pages/History'))
 
 // ─── Loading Fallback ─────────────────────────────────────────────────────────
 function LoadingFallback() {
@@ -89,6 +90,7 @@ function AnimatedRoutes() {
         <Route path="/briefing/:sessionId" element={<Page Component={Briefing}  />} />
         <Route path="/interview/:sessionId"element={<Page Component={Interview} />} />
         <Route path="/results/:sessionId"  element={<Page Component={Results}   />} />
+        <Route path="/history"             element={<Page Component={History}   />} />
         <Route path="*"                    element={<Navigate to="/" replace    />} />
       </Routes>
     </AnimatePresence>

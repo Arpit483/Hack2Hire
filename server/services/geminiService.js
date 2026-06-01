@@ -92,6 +92,13 @@ Analyze the resume against the JD and return ONLY a raw JSON object (no markdown
     "role_relevance_score": 7,
     "summary": "2 sentence professional summary"
   },
+  "jd_match": {
+    "match_percentage": 75,
+    "matched_skills": ["skill1"],
+    "missing_skills": ["skill3"],
+    "experience_gap": "gap description",
+    "recommendation": "Strong match|Moderate match|Weak match"
+  },
   "question_bank": {
     "easy": [
       { "id": "e1", "question": "...", "topic": "...", "type": "technical|conceptual|behavioral|scenario", "time_limit": 60 },
@@ -259,8 +266,32 @@ Generate a detailed interview report and return ONLY a raw JSON object (no markd
   return callGemini(prompt);
 }
 
+/**
+ * Generate a follow-up question based on the candidate's previous answer.
+ * @param {string} question
+ * @param {string} answer
+ * @returns {Promise<{ question: string, topic: string, type: string }>}
+ */
+async function generateFollowUp(question, answer) {
+  const prompt = \`You are a technical interviewer. The candidate just answered the following question.
+
+Original Question: \${question}
+Candidate's Answer: """\${answer}"""
+
+Generate a follow-up question to dig deeper into their answer, clarify a point, or ask for a specific example.
+Return ONLY a raw JSON object (no markdown, no backticks, no explanation):
+{
+  "question": "follow-up question text",
+  "topic": "topic name",
+  "type": "technical|conceptual|behavioral|scenario"
+}\`;
+  
+  return callGemini(prompt);
+}
+
 module.exports = {
   analyzeResumeAndGenerateQuestions,
   scoreAnswer,
   generateFinalReport,
+  generateFollowUp,
 };

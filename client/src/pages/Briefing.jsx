@@ -10,6 +10,45 @@ import InterviewRules from "../components/briefing/InterviewRules";
 import { useSession } from "../context/SessionContext";
 import { getSession, beginInterview } from "../api/interview";
 
+// --- Circular Progress Component ---
+const CircularProgress = ({ percentage }) => {
+  const radius = 30;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (percentage / 100) * circumference;
+  const color = percentage >= 75 ? "text-emerald-500" : percentage >= 50 ? "text-amber-500" : "text-red-500";
+
+  return (
+    <div className="relative flex items-center justify-center w-20 h-20">
+      <svg className="w-full h-full transform -rotate-90">
+        <circle
+          cx="40"
+          cy="40"
+          r="30"
+          stroke="currentColor"
+          strokeWidth="6"
+          fill="transparent"
+          className="text-gray-700"
+        />
+        <motion.circle
+          cx="40"
+          cy="40"
+          r="30"
+          stroke="currentColor"
+          strokeWidth="6"
+          fill="transparent"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 1, ease: "easeOut" }}
+          className={color}
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="absolute text-sm font-bold text-white">{percentage}%</div>
+    </div>
+  );
+};
+
 const pageVariants = {
   hidden: { opacity: 0, y: 20 },
   visible: {
@@ -38,6 +77,7 @@ export default function Briefing() {
   const { session, setSession, setInterviewState } = useSession();
 
   const [profile, setProfile] = useState(null);
+  const [jdMatch, setJdMatch] = useState(null);
   const [fetching, setFetching] = useState(true);
   const [starting, setStarting] = useState(false);
 
@@ -47,6 +87,7 @@ export default function Briefing() {
       if (session && session.session_id === sessionId) {
         const p = session.extracted_profile ?? session.profile ?? null;
         setProfile(p);
+        setJdMatch(session.jd_match ?? null);
         setFetching(false);
         return;
       }
@@ -72,6 +113,7 @@ export default function Briefing() {
 
         setSession(data); // full object — context normalises session_id + extracted_profile
         setProfile(data.extracted_profile ?? data.profile ?? null);
+        setJdMatch(data.jd_match ?? null);
       } catch (err) {
         const message =
           err?.response?.status === 404
@@ -164,9 +206,60 @@ export default function Briefing() {
           <div className="flex flex-col gap-5">
             <ProfileCard profile={profile} />
 
-            {profile?.skills?.length > 0 && (
+            {profile?.skills?.length > 0 && !jdMatch && (
               <div className="bg-gray-900/80 backdrop-blur-md border border-gray-700 rounded-2xl p-6">
                 <SkillTags skills={profile.skills} />
+              </div>
+            )}
+            
+            {jdMatch && (
+              <div className="bg-gray-900/80 backdrop-blur-md border border-gray-700 rounded-2xl p-6 flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold text-gray-100">Resume vs JD Match</h3>
+                  <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    jdMatch.match_percentage >= 75 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                    jdMatch.match_percentage >= 50 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                    'bg-red-500/20 text-red-400 border border-red-500/30'
+                  }`}>
+                    {jdMatch.recommendation || (jdMatch.match_percentage >= 75 ? 'Strong Match' : jdMatch.match_percentage >= 50 ? 'Moderate Match' : 'Weak Match')}
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-4">
+                  <CircularProgress percentage={jdMatch.match_percentage || 0} />
+                  <p className="text-sm text-gray-400 flex-1">
+                    {jdMatch.experience_gap || "Analysis based on your provided resume and the target job description."}
+                  </p>
+                </div>
+                
+                {jdMatch.matched_skills && jdMatch.matched_skills.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Matched Skills</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {jdMatch.matched_skills.map((s, i) => (
+                        <span key={i} className="px-2 py-1 rounded text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          ✓ {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {jdMatch.missing_skills && jdMatch.missing_skills.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Missing Skills</h4>
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {jdMatch.missing_skills.map((s, i) => (
+                        <span key={i} className="px-2 py-1 rounded text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20">
+                          ✗ {s}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-amber-400 bg-amber-400/10 p-2 rounded border border-amber-400/20">
+                      💡 Your interview will focus more heavily on: {jdMatch.missing_skills.slice(0, 3).join(", ")}.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>

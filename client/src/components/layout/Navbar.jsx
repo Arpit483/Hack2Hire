@@ -62,6 +62,13 @@ export default function Navbar() {
               </motion.span>
             )}
 
+            <Link
+              to="/history"
+              className="text-[12px] font-semibold text-gray-400 hover:text-white transition-colors"
+            >
+              History
+            </Link>
+
             <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5">
               <Zap className="h-3 w-3 text-emerald-400" strokeWidth={2.5} />
               <span className="text-[11px] font-semibold text-emerald-400">

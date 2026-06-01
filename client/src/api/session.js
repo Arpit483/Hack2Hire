@@ -29,3 +29,9 @@ export const submitAnswer = (sessionId, payload) =>
 
 export const getReport = (sessionId) =>
   request("POST", "/api/session/report", { session_id: sessionId });
+
+export const getSummary = (sessionId) =>
+  request("GET", `/api/session/${sessionId}/summary`);
+
+export const sendEmail = (sessionId, email, reportData) =>
+  request("POST", "/api/session/email", { session_id: sessionId, email, reportData });

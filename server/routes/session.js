@@ -11,6 +11,7 @@ const scorer = require("../services/scorer");
 const validateSession = require("../middleware/validateSession");
 const upload = require("../middleware/upload");
 const logger = require("../utils/logger");
+const emailService = require("../services/emailService");
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -89,7 +90,7 @@ router.post("/start", upload.single("resume"), async (req, res, next) => {
     }
 
     // --- Analyse & generate questions via Gemini ---
-    const { extracted_profile, question_bank } =
+    const { extracted_profile, jd_match, question_bank } =
       await geminiService.analyzeResumeAndGenerateQuestions(
         resume_text,
         jd_text,
@@ -97,16 +98,19 @@ router.post("/start", upload.single("resume"), async (req, res, next) => {
 
     // --- Create session ---
     const session_id = uuidv4();
-    const session = sessionStore.createSession({
+    const session = await sessionStore.createSession({
       session_id,
       status: "BRIEFING",
       resume_text,
       jd_text,
       extracted_profile,
+      jd_match,
       question_bank,
       current_difficulty: "easy",
       questions_asked: [],
       history: [],
+      violations: [],
+      follow_up_used: false,
       consecutive_weak: 0,
       total_questions: 10,
       current_index: 0,
@@ -119,6 +123,7 @@ router.post("/start", upload.single("resume"), async (req, res, next) => {
     return res.status(201).json({
       session_id: session.session_id,
       extracted_profile: session.extracted_profile,
+      jd_match: session.jd_match,
       total_questions: session.total_questions,
     });
   } catch (err) {
@@ -155,7 +160,7 @@ router.post("/begin", validateSession, async (req, res, next) => {
         .json({ error: "Question bank is empty. Please restart the session." });
     }
 
-    const updated = sessionStore.updateSession(session.session_id, {
+    const updated = await sessionStore.updateSession(session.session_id, {
       status: "IN_PROGRESS",
       started_at: Date.now(),
       current_difficulty: "easy",
@@ -186,7 +191,7 @@ router.post("/begin", validateSession, async (req, res, next) => {
 router.post("/answer", validateSession, async (req, res, next) => {
   try {
     const session = req.session;
-    const { answer = "", time_taken = 0, timed_out = false } = req.body;
+    const { answer = "", time_taken = 0, timed_out = false, skipped = false, violations = [] } = req.body;
 
     if (session.status !== "IN_PROGRESS") {
       return res.status(400).json({
@@ -199,6 +204,8 @@ router.post("/answer", validateSession, async (req, res, next) => {
         error: "No question is currently active. Call /begin first.",
       });
     }
+
+    const new_violations = [...(session.violations || []), ...violations];
 
     // Identify the current question (last in questions_asked)
     const currentQuestionId =
@@ -221,37 +228,47 @@ router.post("/answer", validateSession, async (req, res, next) => {
     }
 
     // --- Score the answer ---
-    const rawScores = await geminiService.scoreAnswer(
-      currentQuestion.question,
-      currentDifficulty,
-      currentQuestion.type,
-      currentQuestion.time_limit,
-      Number(time_taken),
-      Boolean(timed_out),
-      answer,
-    );
+    let rawScores, scores, time_efficiency, weighted_score, brief_feedback;
 
-    // Force zeroes on timeout regardless of Gemini response
-    const scores = timed_out
-      ? { accuracy: 0, clarity: 0, depth: 0, relevance: 0 }
-      : {
-          accuracy: rawScores.accuracy || 0,
-          clarity: rawScores.clarity || 0,
-          depth: rawScores.depth || 0,
-          relevance: rawScores.relevance || 0,
-        };
+    if (skipped) {
+      const skipResult = scorer.handleSkippedAnswer();
+      scores = skipResult.scores;
+      time_efficiency = skipResult.time_efficiency;
+      weighted_score = skipResult.weighted_score;
+      brief_feedback = skipResult.brief_feedback;
+    } else {
+      rawScores = await geminiService.scoreAnswer(
+        currentQuestion.question,
+        currentDifficulty,
+        currentQuestion.type,
+        currentQuestion.time_limit,
+        Number(time_taken),
+        Boolean(timed_out),
+        answer,
+      );
 
-    const time_efficiency = scorer.calculateTimeEfficiency(
-      Number(time_taken),
-      currentQuestion.time_limit,
-      Boolean(timed_out),
-    );
+      scores = timed_out
+        ? { accuracy: 0, clarity: 0, depth: 0, relevance: 0 }
+        : {
+            accuracy: rawScores.accuracy || 0,
+            clarity: rawScores.clarity || 0,
+            depth: rawScores.depth || 0,
+            relevance: rawScores.relevance || 0,
+          };
 
-    const weighted_score = scorer.calculateWeightedScore(
-      scores,
-      time_efficiency,
-      Boolean(timed_out),
-    );
+      time_efficiency = scorer.calculateTimeEfficiency(
+        Number(time_taken),
+        currentQuestion.time_limit,
+        Boolean(timed_out),
+      );
+
+      weighted_score = scorer.calculateWeightedScore(
+        scores,
+        time_efficiency,
+        Boolean(timed_out),
+      );
+      brief_feedback = rawScores.brief_feedback || "";
+    }
 
     // --- Build history item ---
     const historyItem = {
@@ -264,9 +281,10 @@ router.post("/answer", validateSession, async (req, res, next) => {
       time_taken: Number(time_taken),
       time_limit: currentQuestion.time_limit,
       timed_out: Boolean(timed_out),
+      skipped: Boolean(skipped),
       scores: { ...scores, time_efficiency },
       weighted_score,
-      brief_feedback: rawScores.brief_feedback || "",
+      brief_feedback,
     };
 
     // --- Update session state ---
@@ -275,13 +293,48 @@ router.post("/answer", validateSession, async (req, res, next) => {
       weighted_score,
     );
 
-    const new_index = session.current_index + 1;
     const new_history = [...session.history, historyItem];
 
-    const nextDifficulty = scorer.getNextDifficulty(
+    let nextDifficulty = scorer.getNextDifficulty(
       currentDifficulty,
       weighted_score,
     );
+    let nextResult = null;
+    let is_follow_up_generated = false;
+
+    // --- AI Follow-Up Logic ---
+    if (
+      !skipped &&
+      weighted_score >= 4.0 &&
+      weighted_score < 7.0 &&
+      !session.follow_up_used &&
+      !currentQuestion.is_follow_up
+    ) {
+      try {
+        const followUp = await geminiService.generateFollowUp(
+          currentQuestion.question,
+          answer
+        );
+        
+        const followUpQuestion = {
+          id: \`fup_\${Date.now()}\`,
+          question: followUp.question,
+          topic: followUp.topic,
+          type: followUp.type,
+          time_limit: 60,
+          is_follow_up: true,
+        };
+        
+        nextResult = { question: followUpQuestion, difficulty: currentDifficulty };
+        is_follow_up_generated = true;
+      } catch (err) {
+        logger.warn("Failed to generate follow-up question", { error: err.message });
+      }
+    }
+
+    const new_index = currentQuestion.is_follow_up ? session.current_index : session.current_index + 1;
+    const new_follow_up_used = is_follow_up_generated ? true : false; // Reset to false if not generating a follow-up right now
+
 
     // --- Check termination ---
     const earlyTerminate = scorer.shouldTerminateEarly(
@@ -295,13 +348,15 @@ router.post("/answer", validateSession, async (req, res, next) => {
     if (interviewEnded) {
       const newStatus = earlyTerminate ? "TERMINATED_EARLY" : "COMPLETED";
 
-      sessionStore.updateSession(session.session_id, {
+      await sessionStore.updateSession(session.session_id, {
         status: newStatus,
         history: new_history,
         consecutive_weak: new_consecutive_weak,
         current_index: new_index,
         ended_at: Date.now(),
         current_difficulty: nextDifficulty,
+        violations: new_violations,
+        follow_up_used: new_follow_up_used
       });
 
       const reason = earlyTerminate
@@ -322,22 +377,25 @@ router.post("/answer", validateSession, async (req, res, next) => {
       });
     }
 
-    // --- Pick next question ---
-    const nextResult = getNextQuestion(
-      session.question_bank,
-      [...session.questions_asked],
-      nextDifficulty,
-    );
+    if (!nextResult) {
+      nextResult = getNextQuestion(
+        session.question_bank,
+        [...session.questions_asked],
+        nextDifficulty,
+      );
+    }
 
     if (!nextResult) {
       // Exhausted all questions unexpectedly — end gracefully
-      sessionStore.updateSession(session.session_id, {
+      await sessionStore.updateSession(session.session_id, {
         status: "COMPLETED",
         history: new_history,
         consecutive_weak: new_consecutive_weak,
         current_index: new_index,
         ended_at: Date.now(),
         current_difficulty: nextDifficulty,
+        violations: new_violations,
+        follow_up_used: new_follow_up_used
       });
 
       return res.status(200).json({
@@ -351,12 +409,20 @@ router.post("/answer", validateSession, async (req, res, next) => {
     const { question: nextQuestion, difficulty: resolvedDifficulty } =
       nextResult;
 
-    sessionStore.updateSession(session.session_id, {
+    let updated_question_bank = session.question_bank;
+    if (is_follow_up_generated) {
+      updated_question_bank[resolvedDifficulty].push(nextQuestion);
+    }
+
+    await sessionStore.updateSession(session.session_id, {
       history: new_history,
       consecutive_weak: new_consecutive_weak,
       current_index: new_index,
       current_difficulty: resolvedDifficulty,
       questions_asked: [...session.questions_asked, nextQuestion.id],
+      violations: new_violations,
+      follow_up_used: new_follow_up_used,
+      question_bank: updated_question_bank
     });
 
     logger.info("Answer recorded, next question dispatched", {
@@ -403,10 +469,13 @@ router.post("/report", validateSession, async (req, res, next) => {
     const role_relevance_score =
       session.extracted_profile?.role_relevance_score ?? 5;
 
-    const { readiness_score, category } = scorer.calculateFinalScore(
+    const skip_count = session.history.filter(h => h.skipped).length;
+    const { readiness_score, category, integrity_score } = scorer.calculateFinalScore(
       session.history,
       role_relevance_score,
       terminated_early,
+      session.violations || [],
+      skip_count
     );
 
     const reportData = await geminiService.generateFinalReport(
@@ -418,6 +487,10 @@ router.post("/report", validateSession, async (req, res, next) => {
       session.status,
     );
 
+    await sessionStore.updateSession(session.session_id, {
+      reportData
+    });
+
     logger.info("Report generated", {
       session_id: session.session_id,
       readiness_score,
@@ -427,8 +500,10 @@ router.post("/report", validateSession, async (req, res, next) => {
     return res.status(200).json({
       session_id: session.session_id,
       extracted_profile: session.extracted_profile,
+      jd_match: session.jd_match,
       readiness_score,
       category,
+      integrity_score,
       ...reportData,
       history: session.history,
       status: session.status,
@@ -439,12 +514,67 @@ router.post("/report", validateSession, async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// GET /api/session/:id/summary
+// ---------------------------------------------------------------------------
+
+router.get("/:id/summary", async (req, res, next) => {
+  try {
+    const session = await sessionStore.getSession(req.params.id);
+    if (!session) return res.status(404).json({ error: "Session not found." });
+
+    const skip_count = session.history.filter(h => h.skipped).length;
+    const terminated_early = session.status === "TERMINATED_EARLY";
+    const role_relevance_score = session.extracted_profile?.role_relevance_score ?? 5;
+    
+    const { readiness_score, category, integrity_score } = scorer.calculateFinalScore(
+      session.history,
+      role_relevance_score,
+      terminated_early,
+      session.violations || [],
+      skip_count
+    );
+
+    res.status(200).json({
+      session_id: session.session_id,
+      status: session.status,
+      extracted_profile: session.extracted_profile,
+      jd_match: session.jd_match,
+      readiness_score,
+      category,
+      integrity_score,
+      history: session.history,
+      ended_at: session.ended_at,
+      ...(session.reportData || {})
+    });
+  } catch(err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/session/email
+// ---------------------------------------------------------------------------
+
+router.post("/email", async (req, res, next) => {
+  try {
+    const { session_id, email, reportData } = req.body;
+    if (!session_id || !email || !reportData) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+    const result = await emailService.sendReportEmail(email, reportData, session_id);
+    return res.status(200).json(result);
+  } catch(err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // GET /api/session/:id
 // ---------------------------------------------------------------------------
 
-router.get("/:id", (req, res, next) => {
+router.get("/:id", async (req, res, next) => {
   try {
-    const session = sessionStore.getSession(req.params.id);
+    const session = await sessionStore.getSession(req.params.id);
 
     if (!session) {
       return res.status(404).json({ error: "Session not found." });

@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { RotateCcw, Download, Plus, AlertCircle } from 'lucide-react';
+import { RotateCcw, Download, Plus, AlertCircle, Share2, Mail, X, Check } from 'lucide-react';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 import { useSession } from '../context/SessionContext';
-import { getReport } from '../api/session';
+import { getReport, sendEmail } from '../api/session';
 
 import ReadinessGauge from '../components/results/ReadinessGauge';
 import VerdictCard from '../components/results/VerdictCard';
@@ -117,6 +119,12 @@ export default function Results() {
   const [error, setError] = useState(null);
   const [report, setReport] = useState(null);
 
+  // Modals / Loading states
+  const [downloading, setDownloading] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [email, setEmail] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+
   const fetchReport = async () => {
     setLoading(true);
     setError(null);
@@ -150,9 +158,95 @@ export default function Results() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
+  useEffect(() => {
+    if (report) {
+      try {
+        const historyItem = {
+          session_id: sessionId,
+          date: report.ended_at || Date.now(),
+          role: report.extracted_profile?.target_role || report.extracted_profile?.role || "Candidate",
+          score: report.readiness_score,
+          category: report.category,
+          status: report.status
+        };
+        
+        const localHistory = JSON.parse(localStorage.getItem('hack2hire_history') || '[]');
+        const existingIdx = localHistory.findIndex(h => h.session_id === sessionId);
+        
+        if (existingIdx !== -1) {
+          localHistory[existingIdx] = historyItem;
+        } else {
+          localHistory.unshift(historyItem);
+        }
+        
+        localStorage.setItem('hack2hire_history', JSON.stringify(localHistory));
+      } catch (e) {
+        console.error("Failed to save history", e);
+      }
+    }
+  }, [report, sessionId]);
+
   const handleStartNew = () => {
     clearSession();
     navigate('/');
+  };
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast.success("Link copied! Share with recruiters 🎉");
+  };
+
+  const handleDownloadPDF = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    const toastId = toast.loading('Generating PDF report...');
+    try {
+      const element = document.getElementById('report-content');
+      
+      const canvas = await html2canvas(element, { scale: 1.5, useCORS: true, logging: false });
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      
+      let heightLeft = pdfHeight;
+      let position = 0;
+      
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+      heightLeft -= pdf.internal.pageSize.getHeight();
+      
+      while (heightLeft >= 0) {
+        position = heightLeft - pdf.internal.pageSize.getHeight();
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+        heightLeft -= pdf.internal.pageSize.getHeight();
+      }
+      
+      const fileName = `Hack2Hire_Report_${(report?.extracted_profile?.name || 'Candidate').replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(fileName);
+      toast.success('Report downloaded!', { id: toastId });
+    } catch (error) {
+      console.error(error);
+      toast.error('Failed to generate PDF', { id: toastId });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!email) return toast.error("Please enter an email address");
+    setSendingEmail(true);
+    try {
+      await sendEmail(sessionId, email, report);
+      toast.success("Report emailed successfully!");
+      setShowEmailModal(false);
+      setEmail('');
+    } catch(e) {
+      toast.error("Failed to send email");
+    } finally {
+      setSendingEmail(false);
+    }
   };
 
   // ── Guards ──────────────────────────────────────────────────────────────────
@@ -188,7 +282,39 @@ export default function Results() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-white">
-      <div className="max-w-6xl mx-auto px-4 py-10 md:px-8 md:py-14 space-y-14">
+      {/* ── Email Modal ── */}
+      {showEmailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-md relative"
+          >
+            <button onClick={() => setShowEmailModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white">
+              <X size={20} />
+            </button>
+            <h3 className="text-xl font-bold mb-2">Email Report</h3>
+            <p className="text-sm text-gray-400 mb-4">Send a detailed summary of your results directly to your inbox or recruiter.</p>
+            <input
+              type="email"
+              placeholder="Enter email address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-black/50 border border-gray-700 rounded-xl px-4 py-3 mb-4 text-white focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              onClick={handleSendEmail}
+              disabled={sendingEmail || !email}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
+            >
+              {sendingEmail ? <span className="animate-spin border-2 border-white/20 border-t-white rounded-full w-4 h-4"></span> : <Mail size={16} />}
+              {sendingEmail ? "Sending..." : "Send Report"}
+            </button>
+          </motion.div>
+        </div>
+      )}
+
+      <div id="report-content" className="max-w-6xl mx-auto px-4 py-10 md:px-8 md:py-14 space-y-14 bg-[#0a0a0f]">
 
         {/* ── Early termination banner ── */}
         {terminatedEarly && (
@@ -277,25 +403,46 @@ export default function Results() {
           variants={sectionVariants}
           initial="hidden"
           animate="visible"
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4 border-t border-gray-800"
+          className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-4 pt-4 border-t border-gray-800"
         >
           <button
             onClick={handleStartNew}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600
-              hover:bg-blue-500 active:scale-95 text-white font-semibold text-sm transition-all"
+              hover:bg-blue-500 active:scale-95 text-white font-semibold text-sm transition-all shadow-[0_0_15px_rgba(37,99,235,0.2)]"
           >
             <Plus size={16} />
             Start New Interview
           </button>
 
           <button
-            onClick={() => window.print()}
+            onClick={handleShare}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gray-800
               hover:bg-gray-700 active:scale-95 text-gray-300 font-semibold text-sm transition-all
               border border-gray-700"
           >
-            <Download size={16} />
-            Download Report
+            <Share2 size={16} />
+            Share Link
+          </button>
+          
+          <button
+            onClick={() => setShowEmailModal(true)}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gray-800
+              hover:bg-gray-700 active:scale-95 text-gray-300 font-semibold text-sm transition-all
+              border border-gray-700"
+          >
+            <Mail size={16} />
+            Email Report
+          </button>
+
+          <button
+            onClick={handleDownloadPDF}
+            disabled={downloading}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gray-800
+              hover:bg-gray-700 active:scale-95 text-gray-300 font-semibold text-sm transition-all
+              border border-gray-700 disabled:opacity-50"
+          >
+            {downloading ? <span className="animate-spin border-2 border-gray-400 border-t-transparent rounded-full w-4 h-4"></span> : <Download size={16} />}
+            {downloading ? 'Generating PDF...' : 'Download PDF'}
           </button>
         </motion.div>
       </div>

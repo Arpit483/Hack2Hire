@@ -9,10 +9,14 @@ const cors = require("cors");
 const logger = require("./utils/logger");
 const sessionRoutes = require("./routes/session");
 const errorHandler = require("./middleware/errorHandler");
+const connectDB = require("./services/db");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
+
+// Connect to MongoDB
+connectDB();
 
 // ---------------------------------------------------------------------------
 // CORS

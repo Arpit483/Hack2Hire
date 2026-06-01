@@ -60,6 +60,19 @@ function calculateWeightedScore(scores, time_efficiency, timed_out) {
 }
 
 /**
+ * Handle a skipped answer.
+ * @returns {Object} Zero scores and 0 time efficiency.
+ */
+function handleSkippedAnswer() {
+  return {
+    scores: { accuracy: 0, clarity: 0, depth: 0, relevance: 0 },
+    time_efficiency: 0,
+    weighted_score: 0,
+    brief_feedback: "Question skipped by candidate.",
+  };
+}
+
+/**
  * Determine the next question difficulty based on the candidate's last weighted score.
  *
  * @param {string} current_difficulty - "easy" | "medium" | "hard"
@@ -117,9 +130,9 @@ function shouldTerminateEarly(consecutive_weak, current_index) {
  * @param {boolean}  terminated_early
  * @returns {{ readiness_score: number, category: string }}
  */
-function calculateFinalScore(history, role_relevance_score, terminated_early) {
+function calculateFinalScore(history, role_relevance_score, terminated_early, violations = [], skip_count = 0) {
   if (!history || history.length === 0) {
-    return { readiness_score: 0, category: "Needs Improvement" };
+    return { readiness_score: 0, category: "Needs Improvement", integrity_score: 100 };
   }
 
   const avgWeighted =
@@ -136,6 +149,12 @@ function calculateFinalScore(history, role_relevance_score, terminated_early) {
   if (terminated_early) {
     score -= 10;
   }
+
+  // Deduct 3 points for each skip
+  score -= (skip_count * 3);
+
+  // Anti-Cheat: 10 points per violation
+  const integrity_score = Math.max(0, 100 - (violations.length * 10));
 
   const readiness_score = Math.min(100, Math.max(0, Math.round(score)));
 
@@ -154,6 +173,7 @@ function calculateFinalScore(history, role_relevance_score, terminated_early) {
 module.exports = {
   calculateTimeEfficiency,
   calculateWeightedScore,
+  handleSkippedAnswer,
   getNextDifficulty,
   shouldTerminateEarly,
   updateConsecutiveWeak,

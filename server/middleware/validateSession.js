@@ -9,7 +9,7 @@ const sessionStore = require("../services/sessionStore");
  * - If session not found in store → 404
  * - Otherwise attaches the session to req.session and calls next()
  */
-function validateSession(req, res, next) {
+async function validateSession(req, res, next) {
   const { session_id } = req.body;
 
   if (!session_id) {
@@ -18,14 +18,18 @@ function validateSession(req, res, next) {
       .json({ error: "session_id is required in the request body." });
   }
 
-  const session = sessionStore.getSession(session_id);
+  try {
+    const session = await sessionStore.getSession(session_id);
 
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
+    if (!session) {
+      return res.status(404).json({ error: "Session not found." });
+    }
+
+    req.session = session;
+    return next();
+  } catch (err) {
+    return next(err);
   }
-
-  req.session = session;
-  return next();
 }
 
 module.exports = validateSession;

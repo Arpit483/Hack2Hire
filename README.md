@@ -1,179 +1,71 @@
-# Hack2Hire — AI-Powered Mock Interview Platform
+# Hack2Hire: AI-Powered Mock Interview Platform
 
-> Interview Like It's Real. Powered by Google Gemini.
+Hack2Hire is an advanced, competition-winning AI mock interview platform that simulates realistic technical and behavioral interviews. Powered by Google Gemini 2.5 Flash, it analyzes your resume and target job description to generate personalized, adaptive interview sessions.
 
-Hack2Hire is a full-stack MVP that delivers adaptive, AI-driven technical mock interviews personalized to a candidate's resume and target job description. It uses **Google Gemini 2.5 Flash** for question generation, answer scoring, and report generation.
+## 🚀 Key Features (Hackathon Upgrades)
 
----
+1. **🎙️ Voice Input (Web Speech API)** - Answer questions naturally using your voice instead of typing.
+2. **🧠 AI Follow-Up Questions** - The AI dynamically generates follow-up questions if your answer lacks depth or clarity.
+3. **🛡️ Anti-Cheat System** - Detects tab switching and window blurring, penalizing your integrity score and terminating the session if repeated.
+4. **📊 Resume vs. JD Match Analysis** - See a visual circular progress ring detailing your matched skills, missing skills, and experience gaps before you begin.
+5. **⏭️ Question Skip Feature** - Skip questions you don't know (up to 2 times), incurring a slight penalty on your final score.
+6. **📄 PDF Report Export** - Download a comprehensive, multi-page PDF report of your interview performance using `jspdf` and `html2canvas`.
+7. **🔗 Shareable Report Link** - Copy a direct link to your interview results to share with peers or recruiters.
+8. **✨ "Wow Factor" Landing Page** - A premium, modern UI with floating code snippets, typewriter effects, glass-morphism, and a detailed architecture diagram.
+9. **📧 Email Result Delivery** - Send your detailed interview report directly to any email address via Nodemailer.
+10. **🗄️ MongoDB Session Store** - Replaces the old in-memory map with a robust Mongoose database for reliable, scalable session persistence.
+11. **🏗️ System Architecture Diagram** - Interactive UI visualization of the React client, Express API, MongoDB, and Gemini integration.
+12. **📜 Local History Dashboard** - View all your past interviews, scores, and hiring verdicts in a unified dashboard using localStorage.
 
-## Features
+## 🛠️ Technology Stack
 
-- **Resume Analysis** — Upload a PDF or paste resume text; Gemini extracts your profile, skills, and experience.
-- **Personalized Question Bank** — 15 questions (5 easy / 5 medium / 5 hard) generated from your resume + JD.
-- **Adaptive Difficulty** — Questions get harder or easier based on your answers in real time.
-- **5-Dimensional Scoring** — Accuracy, Clarity, Depth, Relevance, and Time Efficiency.
-- **Early Termination** — 3 consecutive weak answers trigger an early end (mirrors real interviews).
-- **Full AI Report** — Post-interview breakdown: readiness score, skill levels, strengths, weaknesses, and actionable feedback.
-- **Rich UI** — Dark theme, Framer Motion animations, Recharts visualizations, countdown timer.
+- **Frontend:** React, Vite, TailwindCSS, Framer Motion, Lucide Icons, html2canvas, jsPDF
+- **Backend:** Node.js, Express, Mongoose (MongoDB), Nodemailer
+- **AI Engine:** Google Gemini 2.5 Flash API
+- **Database:** MongoDB (local or Atlas)
 
----
+## 📦 Installation & Setup
 
-## Tech Stack
+### 1. Prerequisites
+- Node.js (v18+ recommended)
+- MongoDB running locally (default: `mongodb://127.0.0.1:27017/hack2hire`) or a MongoDB Atlas URI.
+- A Google Gemini API Key
 
-| Layer | Tech |
-|-------|------|
-| Frontend | React 18, Vite, Tailwind CSS, Framer Motion, Recharts |
-| Backend | Node.js, Express, Multer, pdf-parse |
-| AI | Google Gemini 2.5 Flash (`@google/generative-ai`) |
-| State | React Context + useReducer |
-| Routing | React Router v6 |
-
----
-
-## Prerequisites
-
-- Node.js >= 18
-- A **Google Gemini API key** — get one free at [Google AI Studio](https://aistudio.google.com/app/apikey)
-
----
-
-## Quick Start
-
-### 1. Clone and install
-
-```bash
-git clone <repo-url>
-cd hack2hire
-```
-
-### 2. Configure environment
-
-```bash
-# Create server env file
-cp .env.example server/.env
-```
-
-Edit `server/.env` and add your Gemini API key:
-```
-GEMINI_API_KEY=your_actual_key_here
-```
-
-### 3. Start the backend
-
-```bash
+### 2. Backend Setup
+\`\`\`bash
 cd server
-npm install          # skip if node_modules already exists
-npm run dev          # starts on http://localhost:5000
-```
-
-### 4. Start the frontend
-
-```bash
-cd ../client
 npm install
-npm run dev          # starts on http://localhost:5173
-```
+\`\`\`
+Create a `.env` file in the `server` directory:
+\`\`\`env
+PORT=5000
+GEMINI_API_KEY=your_gemini_api_key
+MONGODB_URI=mongodb://127.0.0.1:27017/hack2hire
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASS=your_app_password
+\`\`\`
+Start the backend server:
+\`\`\`bash
+npm run dev
+\`\`\`
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+### 3. Frontend Setup
+\`\`\`bash
+cd client
+npm install
+npm run dev
+\`\`\`
 
----
+## 🎮 How to Use
+1. Visit the app on `http://localhost:5173`.
+2. Upload your PDF resume and paste the target Job Description (JD).
+3. Review your **JD Match Analysis** and **Interview Briefing**.
+4. Start the interview. Use the **Microphone** to dictate answers, or type them.
+5. Answer questions before the timer runs out. Beware of the **Anti-Cheat** system!
+6. Once finished, view your detailed **Performance Report**, download it as a **PDF**, or email it.
+7. Track your past interviews in the **History Dashboard**.
 
-## Project Structure
+## 🏆 Hackathon Notes
+This project was heavily upgraded to meet competition-winning standards, with a focus on UI/UX (Framer motion, glass-morphism), robust engineering (MongoDB migration, complex scoring logic), and advanced features (Voice input, dynamic AI follow-ups, strict integrity checks).
 
-```
-hack2hire/
-├── client/                   # React + Vite frontend
-│   ├── public/logo.svg
-│   └── src/
-│       ├── api/              # Axios API clients
-│       ├── components/       # UI components
-│       │   ├── briefing/
-│       │   ├── interview/
-│       │   ├── landing/
-│       │   ├── layout/
-│       │   └── results/
-│       ├── context/          # Session state (React Context)
-│       ├── hooks/            # useInterview, useTimer
-│       ├── pages/            # Landing, Briefing, Interview, Results
-│       ├── styles/           # globals.css
-│       └── utils/            # scoreUtils.js
-│
-└── server/                   # Express backend
-    ├── middleware/            # errorHandler, validateSession, upload
-    ├── routes/session.js     # All API routes
-    ├── services/
-    │   ├── geminiService.js  # Gemini prompts + retry logic
-    │   ├── pdfService.js     # PDF text extraction
-    │   ├── scorer.js         # Weighted scoring + adaptive logic
-    │   └── sessionStore.js   # In-memory session Map
-    └── utils/logger.js       # Winston logger
-```
-
----
-
-## API Reference
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/session/start` | Upload resume + JD → analyze + create session |
-| POST | `/api/session/begin` | Start the interview, get first question |
-| POST | `/api/session/answer` | Submit answer, get score + next question |
-| POST | `/api/session/report` | Generate full AI report |
-| GET  | `/api/session/:id` | Retrieve session state (for page recovery) |
-
----
-
-## Session State Machine
-
-```
-IDLE → ANALYZING → BRIEFING → IN_PROGRESS → COMPLETED
-                                          ↘ TERMINATED_EARLY
-```
-
----
-
-## Scoring Logic
-
-**Weighted Score** (per question, 0–10):
-```
-weighted = accuracy×0.30 + clarity×0.20 + depth×0.25 + relevance×0.15 + time_efficiency×0.10
-```
-
-**Time Efficiency**:
-| Condition | Score |
-|-----------|-------|
-| ≤ 80% of time limit | 10 |
-| ≤ 100% of time limit | 7 |
-| ≤ 120% of time limit | 4 |
-| > 120% of time limit | 1 |
-| Timed out | 0 |
-
-**Adaptive Difficulty**:
-- Score ≥ 7.5 → upgrade difficulty
-- Score 5.0–7.4 → same difficulty
-- Score < 5.0 → downgrade difficulty
-
-**Final Readiness Score** (0–100):
-- Base: average of all weighted scores × 10
-- Bonus: +5 if role relevance score ≥ 8
-- Penalty: −10 if terminated early
-- Capped at 0–100
-
----
-
-## Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `GEMINI_API_KEY` | ✅ | Google Gemini API key |
-| `PORT` | No | Server port (default: 5000) |
-| `CLIENT_URL` | No | CORS origin (default: http://localhost:5173) |
-| `NODE_ENV` | No | Environment (development/production) |
-
----
-
-## Notes
-
-- **Sessions are in-memory** — restarting the server clears all sessions. For production, replace `sessionStore.js` with a Redis or database-backed store.
-- **PDF uploads** are stored temporarily in `server/uploads/` and not persisted.
-- The Gemini API has rate limits. If you hit them, answers fall back to neutral scores (5/10) rather than crashing.
+**Developed for the AI Hackathon.**
